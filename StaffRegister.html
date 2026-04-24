@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Teacher Registration</title>
+<style>
+body {
+    font-family: Arial, sans-serif;
+    background: url('/teacherregister.jpg');
+    background-size: cover;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    height: 100vh;
+}
+.container {
+    background: rgba(255,255,255,0.8);
+    padding: 40px;
+    border-radius: 8px;
+    width: 30%;
+    text-align: center;
+}
+input, select {
+    width: 90%;
+    padding: 10px;
+    margin: 10px 0;
+    border: 1px solid #ddd;
+    border-radius: 4px;
+    box-sizing: border-box;
+}
+button, input[type="submit"] {
+    padding: 10px;
+    background: #3888ef;
+    color: white;
+    border: none;
+    cursor: pointer;
+    border-radius: 4px;
+}
+#message {
+    margin-top: 10px;
+    font-weight: bold;
+    color: green;
+}
+</style>
+</head>
+<body>
+<div class="container">
+<h2>Teacher Registration</h2>
+<form id="teacherRegistrationForm">
+
+<div id="timeInputs">
+<div class="timePair">
+    <input type="time" name="startTime[]" required>
+    <input type="time" name="endTime[]" required>
+</div>
+</div>
+
+<button type="button" onclick="addTimePair()">Add Time</button><br><br>
+
+<input type="text" name="teacherName" placeholder="Teacher Name" required>
+<input type="text" name="teacherId" placeholder="Teacher ID" required>
+<input type="text" name="subject" placeholder="Subject" required>
+
+<!-- Days Selection -->
+<select name="day" required>
+    <option value="" disabled selected>Select Day</option>
+    <option value="Sunday">Sunday</option>
+    <option value="Monday">Monday</option>
+    <option value="Tuesday">Tuesday</option>
+    <option value="Wednesday">Wednesday</option>
+    <option value="Thursday">Thursday</option>
+    <option value="Friday">Friday</option>
+</select>
+
+<!-- Semester Selection -->
+<select name="semester" required>
+    <option value="" disabled selected>Select Semester</option>
+    <option value="1st">1st Semester</option>
+    <option value="2nd">2nd Semester</option>
+    <option value="3rd">3rd Semester</option>
+    <option value="4th">4th Semester</option>
+    <option value="5th">5th Semester</option>
+    <option value="6th">6th Semester</option>
+    <option value="7th">7th Semester</option>
+    <option value="8th">8th Semester</option>
+</select>
+
+<input type="submit" value="Submit">
+<div id="message"></div>
+</form>
+</div>
+
+<script>
+function addTimePair() {
+    const div = document.createElement('div');
+    div.className = 'timePair';
+    div.innerHTML = `
+        <input type="time" name="startTime[]" required>
+        <input type="time" name="endTime[]" required>
+    `;
+    document.getElementById("timeInputs").appendChild(div);
+}
+
+document.getElementById("teacherRegistrationForm").addEventListener("submit", async function(e) {
+    e.preventDefault();
+
+    const formData = new FormData(this);
+    const params = new URLSearchParams();
+    for (const pair of formData.entries()) {
+        params.append(pair[0], pair[1]);
+    }
+
+    try {
+        const res = await fetch('/staff-register', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+            body: params
+        });
+
+        const data = await res.json();
+
+        if (data.success) {
+            document.getElementById("message").textContent = "Registered! Redirecting to routine...";
+            setTimeout(() => { window.location.href = '/routine'; }, 1000);
+        } else {
+            document.getElementById("message").style.color = 'red';
+            document.getElementById("message").textContent = data.error || "Something went wrong.";
+        }
+    } catch (err) {
+        document.getElementById("message").style.color = 'red';
+        document.getElementById("message").textContent = "Network error: " + err.message;
+    }
+});
+</script>
+</body>
+</html>

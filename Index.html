@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Index Page</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            text-align: center;
+            background: url('back.jpg');
+            background-size: cover;
+            background-position: center;
+            color: #fff;
+            height: 100vh;
+            margin: 0;
+            padding: 0;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+        }
+        .content { margin-top: 50px; }
+        .button-container { margin-bottom: 100px; }
+        .button {
+            display: inline-block;
+            padding: 20px 80px;
+            margin: 10px;
+            background-color: #3888ef;
+            color: #fff;
+            text-decoration: none;
+            border-radius: 5px;
+            transition: background-color 0.3s ease;
+        }
+        .button:hover { background-color: green; }
+        a { font-size: 28px; }
+        h1 { font-size: 45px; }
+    </style>
+</head>
+<body>
+    <div class="content">
+        <h1>Welcome to the Routine Planner</h1>
+    </div>
+    <div class="button-container">
+        <a href="/routine" class="button">Plan Your Routine</a>
+        <a href="/staff-register" class="button">Register a new staff</a>
+        <a href="/class-register" class="button">Register a new class</a>
+    </div>
+</body>
+</html>

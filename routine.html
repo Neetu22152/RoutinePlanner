@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Routine</title>
+<style>
+table {
+  border-collapse: collapse;
+  width: 90%;
+  margin: auto;
+}
+td, th {
+  border: 1px solid black;
+  padding: 8px;
+  text-align: center;
+}
+th {
+  background-color: #3888ef;
+  color: white;
+}
+.break-cell {
+  background: #fff3cd;
+}
+.conflict-cell {
+  background: #ffe0e0;
+  color: #c00;
+}
+#semesterFilter {
+  display: block;
+  margin: 20px auto;
+  padding: 10px;
+  font-size: 16px;
+  border-radius: 4px;
+  border: 1px solid #ddd;
+  width: 200px;
+}
+#conflictLog {
+  width: 90%;
+  margin: 12px auto;
+  font-size: 13px;
+  color: #b00;
+}
+body {
+  background-image: url('routine.jpg');
+  background-size: cover;
+  background-position: center;
+  background-attachment: fixed;
+}
+
+table {
+  background-color: rgba(255, 255, 255, 0.85); /* white with 85% opacity */
+}
+
+/* Optional: dim the background so table is easier to read */
+body::before {
+  content: '';
+  position: fixed;
+  top: 0; left: 0;
+  width: 100%; height: 100%;
+  background: rgba(0, 0, 0, 0.3); /* dark overlay */
+  z-index: -1;
+}
+</style>
+</head>
+<body>
+
+<h2 style="text-align:center;">Generated Routine</h2>
+
+<select id="semesterFilter" onchange="loadRoutine()">
+  <option value="">-- Select Semester --</option>
+  <option value="1st">1st Semester</option>
+  <option value="2nd">2nd Semester</option>
+  <option value="3rd">3rd Semester</option>
+  <option value="4th">4th Semester</option>
+  <option value="5th">5th Semester</option>
+  <option value="6th">6th Semester</option>
+  <option value="7th">7th Semester</option>
+  <option value="8th">8th Semester</option>
+</select>
+
+<div id="conflictLog"></div>
+<div id="timetableDisplay"></div>
+
+<script>
+
+// ─────────────────────────────────────────────
+//  BACKTRACKING SCHEDULER
+// ─────────────────────────────────────────────
+
+/**
+ * Assigns teacher entries to (day, slot) cells without conflicts
+ * using recursive backtracking.
+ *
+ * Conflict rules:
+ *  1. A cell can only hold one class.
+ *  2. A teacher cannot be assigned to the same time slot on any day simultaneously.
+ *  3. A subject cannot appear twice in the same (day, slot) cell.
+ *
+ * @param {Array}  entries    - Teacher records filtered by semester
+ * @param {Array}  days       - Ordered list of day names
+ * @param {Array}  timeSlots  - Ordered list of "HH:MM-HH:MM" strings
+ * @param {Array}  breakSlots - Slots that are break periods (skipped)
+ * @returns {{ assignment: Object, conflicts: Array }}
+ */
+function backtrackSchedule(entries, days, timeSlots, breakSlots) {
+
+  // Build task list from registered entries
+  const tasks = entries
+    .filter(t => !breakSlots.includes(`${t.start_time}-${t.end_time}`))
+    .map(t => ({
+      teacher_name:  t.teacher_name,
+      subject:       t.subject,
+      preferredDay:  t.day,
+      preferredSlot: `${t.start_time}-${t.end_time}`
+    }));
+
+  const assignment = {}; // { "Day-slot": { course, teacher } }
+  const conflicts  = [];
+
+  // ── Constraint checker ──────────────────────────────────────────
+  function isConsistent(task, day, slot) {
+  const key = `${day}-${slot}`;
+
+  // Rule 1: cell already occupied
+  if (assignment[key]) return false;
+
+  // Rule 2: same teacher already assigned to this exact (day + slot)
+  for (const [k, v] of Object.entries(assignment)) {
+    const [assignedDay, ...slotParts] = k.split("-");
+    const assignedSlot = slotParts.join("-");
+    if (assignedDay === day && assignedSlot === slot && v.teacher === task.teacher_name) return false;
+  }
+
+  return true;
+}
+
+  // ── Recursive backtrack ─────────────────────────────────────────
+  function backtrack(index) {
+    if (index === tasks.length) return true; // all tasks placed
+
+    const task = tasks[index];
+
+    // Build candidate list: preferred cell first, then all others
+    const candidates = [];
+
+    if (
+      days.includes(task.preferredDay) &&
+      timeSlots.includes(task.preferredSlot) &&
+      !breakSlots.includes(task.preferredSlot)
+    ) {
+      candidates.push({ day: task.preferredDay, slot: task.preferredSlot });
+    }
+
+    for (const slot of timeSlots) {
+      if (breakSlots.includes(slot)) continue;
+      for (const day of days) {
+        if (day === task.preferredDay && slot === task.preferredSlot) continue;
+        candidates.push({ day, slot });
+      }
+    }
+
+    for (const { day, slot } of candidates) {
+      if (isConsistent(task, day, slot)) {
+        const key = `${day}-${slot}`;
+        assignment[key] = { course: task.subject, teacher: task.teacher_name };
+
+        if (backtrack(index + 1)) return true;
+
+        // ── Backtrack: undo assignment and try next candidate ──
+        delete assignment[key];
+      }
+    }
+
+    // No valid placement found — log conflict and skip
+    conflicts.push(
+      `⚠ Could not place "${task.subject}" (${task.teacher_name}) without conflict — skipped.`
+    );
+    return backtrack(index + 1);
+  }
+
+  backtrack(0);
+  return { assignment, conflicts };
+}
+
+// ─────────────────────────────────────────────
+//  MAIN LOAD FUNCTION
+// ─────────────────────────────────────────────
+async function loadRoutine() {
+  const display          = document.getElementById("timetableDisplay");
+  const conflictLog      = document.getElementById("conflictLog");
+  const selectedSemester = document.getElementById("semesterFilter").value;
+
+  conflictLog.innerHTML = "";
+
+  if (!selectedSemester) {
+    display.innerHTML = "<p style='text-align:center;'>Please select a semester to view the routine.</p>";
+    return;
+  }
+
+  display.innerHTML = "<p style='text-align:center;'>Loading...</p>";
+
+  const [teacherRes, classRes] = await Promise.all([
+    fetch('/get-teachers'),
+    fetch('/get-classes')
+  ]);
+
+  const teachers    = await teacherRes.json();
+  const classConfig = await classRes.json();
+
+  // Filter teachers by selected semester
+  const filtered = teachers.filter(t => t.semester === selectedSemester);
+
+  if (!filtered || filtered.length === 0) {
+    display.innerHTML = `<p style='text-align:center;'>No teachers registered for ${selectedSemester} Semester.</p>`;
+    return;
+  }
+
+  const days = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];
+
+  // Get all unique time slots across all teachers
+  const timeSlots = [...new Set(filtered.map(t => `${t.start_time}-${t.end_time}`))];
+
+  // Break slots from class config
+  let breakSlots = [];
+  if (classConfig && classConfig.has_break && classConfig.break_after) {
+    for (let i = classConfig.break_after; i < timeSlots.length; i += classConfig.break_after + 1) {
+      breakSlots.push(timeSlots[i]);
+    }
+  }
+
+  // ── Run backtracking algorithm ──────────────────────────────────
+  const { assignment: timetable, conflicts } = backtrackSchedule(
+    filtered, days, timeSlots, breakSlots
+  );
+
+  // Show conflict log if any entries were skipped
+  if (conflicts.length > 0) {
+    conflictLog.innerHTML =
+      `<b>Backtracking log:</b><ul>` +
+      conflicts.map(c => `<li>${c}</li>`).join("") +
+      `</ul>`;
+  }
+
+  // ── Render table ────────────────────────────────────────────────
+  let html = `<table>
+    <tr>
+      <th>Time</th>
+      ${days.map(d => `<th>${d}</th>`).join("")}
+    </tr>`;
+
+  for (const slot of timeSlots) {
+    html += `<tr><td><b>${slot}</b></td>`;
+
+    if (breakSlots.includes(slot)) {
+      html += days.map(() => `<td class="break-cell">☕ Break</td>`).join("");
+    } else {
+      for (const day of days) {
+        const entry = timetable[`${day}-${slot}`];
+        html += entry
+          ? `<td><b>${entry.course}</b><br><small>${entry.teacher}</small></td>`
+          : `<td>-</td>`;
+      }
+    }
+
+    html += `</tr>`;
+  }
+
+  html += `</table>`;
+  display.innerHTML = html;
+}
+
+window.onload = () => {
+  document.getElementById("timetableDisplay").innerHTML =
+    "<p style='text-align:center;'>Please select a semester to view the routine.</p>";
+};
+</script>
+
+</body>
+</html>
